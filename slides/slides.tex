@@ -9,6 +9,7 @@
 
 \input{../report/numbers.tex}
 
+% Extended deck (backup for questions). The 7-minute talk is presentation.pptx.
 % ---------------------------------------------------------------- theme (matches the pitch)
 \definecolor{paper}{HTML}{FAFAF7}
 \definecolor{cover}{HTML}{F0EFEA}
@@ -66,7 +67,7 @@
   {\large\color{ink!80}Graphs, imbalance and drift on the Elliptic dataset\par}
 
   \vspace{1.4cm}
-  {\small\textbf{Anes Berbi\'c} (210302141)\hfill
+  {\small\textbf{Anes Berbi\'c \& Merjem Kadi\'c}\hfill
    {\color{muted}github.com/berbicanes/EllipticML}}
 \end{frame}
 }
@@ -132,19 +133,19 @@
 % ---------------------------------------------------------------- 5 main comparison
 \begin{frame}{Model comparison: two winners, wide error bars}
   \begin{columns}[c]
-    \begin{column}{0.58\textwidth}\small
-      \begin{tabular}{lccc}
+    \begin{column}{0.69\textwidth}\scriptsize\setlength{\tabcolsep}{3.5pt}
+      \begin{tabular}{lccccccc}
         \toprule
-        & F1 & 95\% CI & PR-AUC \\
+        & F1 & 95\% CI & PR-AUC & Bal.\ acc. & Spec. & AUC & Acc. \\
         \midrule
-        Random Forest & \textbf{\MainRFFone} & \MainRFFoneCI & \MainRFPRAUC \\
-        XGBoost       & \textbf{\MainXGBFone} & \MainXGBFoneCI & \textbf{\MainXGBPRAUC} \\
-        MLP           & \MainMLPFone & \MainMLPFoneCI & \MainMLPPRAUC \\
-        Logistic Reg. & \MainLRFone & \MainLRFoneCI & \MainLRPRAUC \\
+        Random Forest & \textbf{\MainRFFone} & \MainRFFoneCI & \MainRFPRAUC & \MainRFBalAcc & \MainRFSpec & \MainRFAUC & \MainRFAcc \\
+        XGBoost       & \textbf{\MainXGBFone} & \MainXGBFoneCI & \textbf{\MainXGBPRAUC} & \MainXGBBalAcc & \MainXGBSpec & \MainXGBAUC & \MainXGBAcc \\
+        MLP           & \MainMLPFone & \MainMLPFoneCI & \MainMLPPRAUC & \MainMLPBalAcc & \MainMLPSpec & \MainMLPAUC & \MainMLPAcc \\
+        Logistic Reg. & \MainLRFone & \MainLRFoneCI & \MainLRPRAUC & \MainLRBalAcc & \MainLRSpec & \MainLRAUC & \MainLRAcc \\
         \bottomrule
       \end{tabular}
     \end{column}
-    \begin{column}{0.4\textwidth}\small
+    \begin{column}{0.3\textwidth}\footnotesize
       \begin{itemize}\setlength\itemsep{0.4em}
         \item RF vs XGBoost: paired test \pv{\PairedXGBRFFoneP} $\rightarrow$ \textbf{tied}
         \item Both beat MLP and LR, \pv{<0.001}
@@ -252,7 +253,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------- 12 lessons
-\begin{frame}{What I would tell a compliance team}
+\begin{frame}{What we would tell a compliance team}
   \begin{enumerate}\setlength\itemsep{0.55em}
     \item Use a tree ensemble on the transaction's own and its neighbours' features.
     \item Report uncertainty over \emph{time}, not over rows; test differences in pairs.
