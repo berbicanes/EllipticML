@@ -17,7 +17,9 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 from sklearn.metrics import (
+    accuracy_score,
     average_precision_score,
+    balanced_accuracy_score,
     f1_score,
     precision_recall_curve,
     precision_score,
@@ -35,11 +37,21 @@ def best_f1_threshold(y: np.ndarray, score: np.ndarray) -> float:
 
 
 def metrics(y: np.ndarray, score: np.ndarray, threshold: float = 0.5) -> dict[str, float]:
+    """All scalar metrics for one run at one threshold.
+
+    Accuracy is reported for completeness only: about 93.5% of the test rows are
+    licit, so a model that never flags anything already scores 0.935. Specificity
+    (the recall of the licit class) and balanced accuracy (the mean of recall and
+    specificity) do not reward that model.
+    """
     pred = (score >= threshold).astype(int)
     return {
         "precision": precision_score(y, pred, zero_division=0),
         "recall": recall_score(y, pred, zero_division=0),
+        "specificity": recall_score(y, pred, pos_label=0, zero_division=0),
         "f1": f1_score(y, pred, zero_division=0),
+        "accuracy": accuracy_score(y, pred),
+        "balanced_accuracy": balanced_accuracy_score(y, pred),
         "micro_f1": f1_score(y, pred, average="micro"),
         "pr_auc": average_precision_score(y, score),
         "roc_auc": roc_auc_score(y, score),

@@ -12,6 +12,24 @@ def test_best_threshold_separates_perfect_scores():
     assert evaluate.metrics(y, s, t)["f1"] == 1.0
 
 
+def test_accuracy_balanced_accuracy_and_specificity():
+    # TP = 1, FN = 1, FP = 1, TN = 7.
+    y = np.array([1, 1, 0, 0, 0, 0, 0, 0, 0, 0])
+    s = np.array([0.9, 0.1, 0.8, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1])
+    m = evaluate.metrics(y, s, 0.5)
+    assert m["accuracy"] == pytest.approx(8 / 10)
+    assert m["specificity"] == pytest.approx(7 / 8)
+    assert m["balanced_accuracy"] == pytest.approx((1 / 2 + 7 / 8) / 2)
+
+
+def test_flagging_nothing_gets_high_accuracy_but_chance_balanced_accuracy():
+    y = np.array([1] + [0] * 9)
+    m = evaluate.metrics(y, np.zeros(10), 0.5)
+    assert m["accuracy"] == pytest.approx(0.9)
+    assert m["specificity"] == 1.0
+    assert m["balanced_accuracy"] == pytest.approx(0.5)
+
+
 def test_per_step_handles_steps_without_illicit():
     y = np.array([0, 0, 1, 0])
     s = np.array([0.9, 0.1, 0.9, 0.1])
