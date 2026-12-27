@@ -4,10 +4,11 @@ A comparative study of supervised, graph and unsupervised methods on the
 [Elliptic Data Set](https://www.kaggle.com/datasets/ellipticco/elliptic-data-set):
 203,769 real Bitcoin transactions over 49 time steps, linked by 234,355 payment flows.
 
-EE418 final project, International University of Sarajevo, 2026. Anes Berbić.
+EE418 final project, International University of Sarajevo, 2026. Anes Berbić and Merjem Kadić.
 
-**Deliverables:** [report (PDF, 8 pages)](report/main.pdf) ·
-[slides (PDF)](slides/slides.pdf) · code and results in this repository.
+**Deliverables:** [course report (PDF)](report/course_report.pdf) ·
+[presentation (PPTX)](slides/presentation.pptx) · code and results in this repository.
+More detail: [technical report](report/main.pdf) and [extended slides](slides/slides.pdf).
 
 ![Illicit F1 per test time step](reports/figures/e07_f1_per_step.png)
 
@@ -44,6 +45,9 @@ EE418 final project, International University of Sarajevo, 2026. Anes Berbić.
    Five anonymised features are hidden clocks (|ρ| > 0.95 with time). [E7]
 8. **The model relies on local features.** Shuffling them costs 0.69 PR-AUC; the
    aggregated ones 0.06; structural graph features almost nothing. [E8]
+9. **Feature selection costs a little.** Keeping the 43 features with above-average
+   Random Forest importance preserves the model ranking but lowers tree F1 by
+   0.04–0.05; logistic regression gains 0.07. [E9]
 
 ## Main results (test steps 35–49, mean of five seeds)
 
@@ -53,6 +57,17 @@ EE418 final project, International University of Sarajevo, 2026. Anes Berbić.
 | XGBoost       | 0.794 | [0.613, 0.886] | 0.798  | [0.586, 0.903] | 62%             |
 | MLP           | 0.679 | [0.481, 0.750] | 0.605  | [0.425, 0.763] | 57%             |
 | Logistic Reg. | 0.515 | [0.328, 0.626] | 0.319  | [0.173, 0.443] | 39%             |
+
+| Model         | Balanced acc. | Sensitivity | Specificity | ROC-AUC | Accuracy | F1, 43 features |
+|:--------------|------:|------:|------:|------:|------:|------:|
+| Random Forest | 0.862 | 0.730 | 0.994 | 0.929 | 0.977 | 0.762 |
+| XGBoost       | 0.863 | 0.734 | 0.992 | 0.925 | 0.975 | 0.746 |
+| MLP           | 0.808 | 0.632 | 0.984 | 0.901 | 0.961 | 0.595 |
+| Logistic Reg. | 0.804 | 0.674 | 0.935 | 0.901 | 0.918 | 0.587 |
+
+Accuracy is listed for completeness: calling everything licit already scores 0.935.
+
+![ROC curves](reports/figures/e09_roc.png)
 
 CIs resample whole time steps (block bootstrap). Recall@100/step: share of all
 illicit test transactions found if an analyst reviews the top 100 of each step.
@@ -84,6 +99,7 @@ Every table is in [`reports/tables/`](reports/tables) as CSV, Markdown and LaTeX
 | [`e06_unsupervised.py`](experiments/e06_unsupervised.py) | Without labels? How many labels are needed? | Isolation Forest, label-efficiency curve |
 | [`e07_drift.py`](experiments/e07_drift.py) | Why does performance collapse over time? | per-step F1, novelty, KS shift, walk-forward, hidden clocks |
 | [`e08_explain.py`](experiments/e08_explain.py) | What did the model learn? | SHAP, group permutation importance |
+| [`e09_feature_selection.py`](experiments/e09_feature_selection.py) | Are fewer features enough? | 43 selected features, ROC curves, EDA overview |
 
 ## Reproduce
 
@@ -112,7 +128,7 @@ CPU thread. `src/elliptic/__init__.py` does both. GNNs train on the Apple GPU
 
 ```
 src/elliptic/      data loading, split, graph features, models, GNNs, evaluation, plotting
-experiments/       one script per question (E0-E8)
+experiments/       one script per question (E0-E9)
 tests/             data sanity, leakage guards, graph features, GNNs, metrics
 results/           JSON results and test-set scores (parquet)
 reports/           figures (PNG + PDF) and tables (CSV, Markdown, LaTeX)
