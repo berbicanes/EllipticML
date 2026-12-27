@@ -50,6 +50,34 @@ F1 and $p\PairedXGBRFPRAUCP{}$ for PR-AUC. Both are clearly better than the MLP
   \end{tabular}
 \end{table}
 
+\begin{table}[t]
+  \centering
+  \caption{Further test metrics of the same runs (sensitivity equals recall).}
+  \label{tab:more}
+  \footnotesize
+  \begin{tabular}{lcccc}
+    \toprule
+    Model & Balanced acc. & Specificity & ROC-AUC & Accuracy \\
+    \midrule
+    RF      & \MainRFBalAcc{}  & \MainRFSpec{}  & \MainRFAUC{}  & \MainRFAcc{} \\
+    XGBoost & \MainXGBBalAcc{} & \MainXGBSpec{} & \MainXGBAUC{} & \MainXGBAcc{} \\
+    MLP     & \MainMLPBalAcc{} & \MainMLPSpec{} & \MainMLPAUC{} & \MainMLPAcc{} \\
+    LR      & \MainLRBalAcc{}  & \MainLRSpec{}  & \MainLRAUC{}  & \MainLRAcc{} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:more} adds balanced accuracy, specificity, ROC-AUC and accuracy.
+Accuracy is misleading here: calling every transaction licit already scores 0.935,
+more than Logistic Regression (\MainLRAcc{}), with a balanced accuracy of 0.5.
+
+\emph{Feature selection (E9).} Keeping the \FsN{} features whose Random Forest
+importance exceeds the mean preserves the ranking of the models but lowers the F1 of
+Random Forest to \FsRFFone{} and of XGBoost to \FsXGBFone{} ($p<0.001$ for both);
+Logistic Regression improves to \FsLRFone{}. Validation PR-AUC favours all 165
+features for every model except Random Forest, where the two are nearly equal, so
+the main results keep them.
+
 The confidence intervals are the most sobering part of the table. The interval
 for the best F1 spans more than 0.25. The test period contains 15 time steps,
 not 16,670 independent transactions, and the steps differ wildly in difficulty

@@ -81,6 +81,10 @@ def macros() -> dict[str, str]:
             m[f"Main{k}Recall"] = f3(r["Recall"])
             m[f"Main{k}Precision"] = f3(r["Precision"])
             m[f"Main{k}Budget"] = pct(r["Recall@100/step"], 0)
+            m[f"Main{k}Acc"] = f3(r["Accuracy"])
+            m[f"Main{k}BalAcc"] = f3(r["Balanced accuracy"])
+            m[f"Main{k}Spec"] = f3(r["Specificity"])
+            m[f"Main{k}AUC"] = f3(r["ROC-AUC"])
         for p in e2["paired"]:
             a, b = p["Comparison"].split(" vs ")
             k = f"Paired{names[a]}{names[b]}"
@@ -214,6 +218,32 @@ def macros() -> dict[str, str]:
         for r in e8["group_permutation"]:
             m[f"Perm{r['group'].capitalize()}"] = f3(r["pr_auc_drop_mean"])
         m["ShapTopFeature"] = e8["top_features"][0]["feature"].replace("_", "\\_")
+
+    e9 = load("e09_feature_selection")
+    if e9:
+        names = {"RandomForest": "RF", "XGBoost": "XGB", "MLP": "MLP", "LogReg": "LR"}
+        m["FsN"] = str(e9["n_selected"])
+        m["FsNLocal"] = str(e9["n_selected_local"])
+        m["FsNAgg"] = str(e9["n_selected"] - e9["n_selected_local"])
+        m["FsKept"] = pct(e9["importance_kept"], 0)
+        m["FsOutliers"] = pct(e9["share_train_values_beyond_5sd"], 1)
+        for group, tag in (("local_", "Local"), ("agg_", "Agg")):
+            nums = sorted(c.removeprefix(group) for c in e9["selected"] if c.startswith(group))
+            m[f"FsNames{tag}"] = ", ".join(nums)
+        for r in e9["summary"]:
+            k = f"Fs{names[r['Model']]}"
+            m[k + "BalAcc"] = f3(r["Balanced accuracy"])
+            m[k + "Sens"] = f3(r["Sensitivity"])
+            m[k + "Spec"] = f3(r["Specificity"])
+            m[k + "AUC"] = f3(r["AUC"])
+            m[k + "Fone"] = f3(r["F1"])
+            m[k + "FoneCI"] = r["F1 95% CI"].replace(",", ",\\,")
+            m[k + "Acc"] = f3(r["Accuracy"])
+            m[k + "PRAUC"] = f3(r["PR-AUC"])
+            m[k + "CV"] = f3(r["CV PR-AUC"])
+            m[k + "CVAll"] = f3(r["CV PR-AUC, all 165"])
+            m[k + "FoneDiff"] = f3(r["F1 diff"])
+            m[k + "FoneP"] = pval(r["F1 p"])
     return m
 
 

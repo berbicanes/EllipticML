@@ -1,0 +1,313 @@
+% The report handed in for EE418. It follows the course guideline: title page,
+% at most 2.5 pages of text at 10 pt, figures after the references, contribution
+% table last. The longer technical report is main.tex.
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+\input{numbers.tex}
+
+\captionsetup{font=small,labelfont=bf}
+\titlespacing*{\section}{0pt}{1.6ex}{0.6ex}
+\titlespacing*{\subsection}{0pt}{1.1ex}{0.3ex}
+\titleformat*{\subsection}{\normalsize\bfseries}
+\setlength{\parskip}{0.35ex}
+\newcommand{\fig}[2][\textwidth]{\includegraphics[width=#1]{../reports/figures/#2.pdf}}
+
+\begin{document}
+
+% ------------------------------------------------------------------ title page
+\begin{titlepage}
+  \centering
+  \vspace*{2.5cm}
+  {\large International University of Sarajevo\par}
+  {\large EE418 Introduction to Machine Learning\par}
+  \vspace{2.5cm}
+  {\LARGE\bfseries Detecting Illicit Bitcoin Transactions with\\[0.3ex]
+   Supervised, Graph and Unsupervised Learning\par}
+  \vspace{1.5cm}
+  {\large Anes Berbi\'c \qquad Merjem Kadi\'c\par}
+  \vspace{0.4cm}
+  {December 2026\par}
+  \vspace{2cm}
+  \begin{minipage}{0.86\textwidth}
+    \begin{center}\textbf{Abstract}\end{center}
+    We classify Bitcoin transactions as illicit or licit on the Elliptic dataset
+    (203,769 transactions, 49 time steps). Logistic Regression, Random Forest,
+    XGBoost and a multilayer perceptron are trained on the first 34 time steps and
+    tested on the last 15, with hyper-parameters and decision thresholds chosen by
+    time-ordered cross-validation. Random Forest and XGBoost perform best and are
+    statistically tied (F1 \MainRFFone{} and \MainXGBFone{}, balanced accuracy
+    \MainRFBalAcc{} and \MainXGBBalAcc{}). Selecting \FsN{} of the 165 features by
+    Random Forest importance keeps the ranking of models but lowers the F1 score of
+    the tree models by about 0.05. Features of neighbouring transactions help,
+    while graph neural networks stay below the tree models. All models fail after
+    a dark market shutdown at time step 43, because the illicit transactions that
+    follow resemble licit ones.
+  \end{minipage}
+\end{titlepage}
+
+% ---------------------------------------------------------------- introduction
+\section{Introduction}
+
+Bitcoin transactions are public, but the people behind them are not. This makes
+the network attractive for ransomware, darknet markets and money laundering,
+while leaving investigators a complete record to search. No team can review every
+transaction by hand, so a model is needed that flags the suspicious ones. We ask:
+\emph{can illicit Bitcoin transactions be told apart from licit ones, using their
+features and their position in the transaction graph?} This is a binary
+classification problem with strong class imbalance and data that change over time.
+
+Weber et al.~\cite{weber2019} published the Elliptic dataset and found that a
+Random Forest (F1 0.788) beat a graph convolutional network. They also saw every
+model fail after a dark market closed at time step 43. Vassallo et
+al.~\cite{vassallo2021} studied gradient boosting for this task and adapted
+XGBoost to data that change over time. Alarab and
+Prakoonwit~\cite{alarab2023} combined an LSTM with a graph network and reported
+97.7\% accuracy and an F1 of about 0.80. Elmougy and Liu~\cite{elmougy2023}
+extended the data with wallet addresses and again found Random Forest to be the
+strongest single model (precision 97.5\%, recall 71.9\%). We compare four
+classifiers under one strict protocol, test whether feature selection and graph
+information help, and examine why the models fail over time.
+
+% ------------------------------------------------------- materials and methods
+\section{Materials and Methods}
+
+\subsection{Data Acquisition}
+The Elliptic Data Set is public on Kaggle:
+\href{https://www.kaggle.com/datasets/ellipticco/elliptic-data-set}{\texttt{kaggle.com/datasets/ellipticco/elliptic-data-set}}. It contains
+203,769 transactions (nodes) and 234,355 payment flows (edges) over 49 time steps
+of about two weeks. Of these, 4,545 are labelled illicit, 42,019 licit and 157,205
+are unlabelled. Each transaction has a time step and 165 anonymised numerical
+features: 93 \emph{local} ones describing the transaction itself and 72
+\emph{aggregated} ones summarising its direct neighbours. Supervised models use
+only the 46,564 labelled transactions.
+
+\subsection{Exploratory Data Analysis}
+Only \EdaIllicitShare{} of the labelled transactions are illicit
+(Figure~\ref{fig:eda}). The box plots of the most important features show that
+illicit transactions occupy a very narrow range, inside the much wider range of
+licit ones. The illicit share also changes over time (Figure~\ref{fig:time}): it is
+\EdaShareTrain{} in the training period, \EdaShareTest{} in the test period, and
+close to zero in steps 43--46. The features are redundant:
+\EdaPairsNinetyFive{} pairs have a correlation above 0.95 in absolute value.
+
+\subsection{Data Pre-processing}
+We split the data \emph{first}, by time: steps 1--34 for training (29,894
+transactions) and steps 35--49 for testing (16,670). A random split would let the
+model learn from the future. There are no missing values, so no imputation was
+needed. About \FsOutliers{} of the training values lie more than five standard
+deviations from the mean. We kept them, because extreme amounts can be real
+behaviour and tree models are not sensitive to them. For Logistic Regression and
+the MLP, features are standardised with the mean and standard deviation of the
+training rows only; the same transformation is then applied to the validation or
+test rows. The time step is not used as a feature, since every test value lies
+outside the training range.
+
+\subsection{Feature Selection}
+We trained a Random Forest on the training data and kept the features whose
+importance is above the average, 1/165 (Figure~\ref{fig:imp}). This leaves
+\textbf{\FsN{} features} with \FsKept{} of the total importance: \FsNLocal{} local
+(local\_\,\FsNamesLocal{}) and \FsNAgg{} aggregated (agg\_\,\FsNamesAgg{}). The
+names are our own numbering, as the original features are anonymised. In
+cross-validation the selection is repeated inside each fold, so it never sees the
+validation rows. Every model is evaluated both with all 165 and with the \FsN{}
+selected features.
+
+\subsection{Methods}
+\textbf{Logistic Regression}~\cite{cox1958} models the probability of the illicit
+class as a sigmoid of a weighted sum of the features; it is our linear baseline.
+\textbf{Random Forest}~\cite{breiman2001} averages many decision trees, each grown
+on a bootstrap sample with random subsets of features. \textbf{XGBoost}
+\cite{chen2016} adds trees one after another, each correcting the errors of the
+previous ones. The \textbf{multilayer perceptron (MLP)}~\cite{rumelhart1986} is a
+neural network with fully connected layers, trained by back-propagation. Together
+they cover a linear model, two kinds of tree ensemble and a neural network. As
+extensions we test graph neural networks (GCN~\cite{kipf2017} and DirSAGE, a
+variant of GraphSAGE~\cite{hamilton2017} that treats incoming and outgoing payments
+separately) and Isolation Forest~\cite{liu2008}, which looks for anomalies without
+labels.
+
+\textbf{Resampling.} Hyper-parameters are tuned by a grid search with five-fold
+\emph{expanding-window} cross-validation inside steps 1--34: each fold trains on
+all earlier steps and validates on the next three. We choose the configuration with
+the highest area under the precision--recall curve (PR-AUC), and the decision
+threshold with the highest F1 on the validation predictions. The final model is
+trained on steps 1--34 and applied once to the test set. Results are means over
+five random seeds. For 95\% confidence intervals and for comparing models we use a
+bootstrap that resamples whole test time steps, because transactions of the same
+step are not independent.
+
+\textbf{Metrics.} With illicit as the positive class and TP, TN, FP and FN the
+counts of the confusion matrix:
+\begin{align*}
+  \text{Accuracy} &= \tfrac{TP+TN}{TP+TN+FP+FN}, &
+  \text{Sensitivity} &= \tfrac{TP}{TP+FN}, &
+  \text{Specificity} &= \tfrac{TN}{TN+FP}, \\
+  \text{Precision} &= \tfrac{TP}{TP+FP}, &
+  \text{Balanced acc.} &= \tfrac{\text{Sensitivity}+\text{Specificity}}{2}, &
+  F_1 &= \tfrac{2\,\cdot\,\text{Precision}\,\cdot\,\text{Sensitivity}}{\text{Precision}+\text{Sensitivity}}.
+\end{align*}
+AUC is the area under the ROC curve, which plots sensitivity against
+$1-\text{specificity}$ over all thresholds.
+
+% ----------------------------------------------------- results and discussion
+\section{Results and Discussion}
+
+\begin{table}[t]
+  \centering
+  \caption{Test results (steps 35--49), mean of five seeds. Best value per block in
+  bold. The hyper-parameters were tuned on all features and reused for the
+  selected ones.}
+  \label{tab:main}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{llcccccc}
+    \toprule
+    Method & Hyper-parameters & Bal. acc. & Sens. & Spec. & AUC & F1 & Acc. \\
+    \midrule
+    \multicolumn{8}{l}{\emph{All 165 features}} \\
+    Random Forest & 500 trees, $\sqrt{d}$ features per split, leaf $\geq 3$ & \MainRFBalAcc & \MainRFRecall & \textbf{\MainRFSpec} & \textbf{\MainRFAUC} & \textbf{\MainRFFone} & \textbf{\MainRFAcc} \\
+    XGBoost & 600 trees, depth 8, rate 0.1, column share 0.5 & \textbf{\MainXGBBalAcc} & \textbf{\MainXGBRecall} & \MainXGBSpec & \MainXGBAUC & \MainXGBFone & \MainXGBAcc \\
+    MLP & layers 128--64, weight decay $10^{-4}$, 100 epochs & \MainMLPBalAcc & \MainMLPRecall & \MainMLPSpec & \MainMLPAUC & \MainMLPFone & \MainMLPAcc \\
+    Logistic Regression & $L_2$ penalty, $C=10$ & \MainLRBalAcc & \MainLRRecall & \MainLRSpec & \MainLRAUC & \MainLRFone & \MainLRAcc \\
+    \midrule
+    \multicolumn{8}{l}{\emph{\FsN{} selected features}} \\
+    Random Forest & as above & \textbf{\FsRFBalAcc} & \textbf{\FsRFSens} & \textbf{\FsRFSpec} & \textbf{\FsRFAUC} & \textbf{\FsRFFone} & \textbf{\FsRFAcc} \\
+    XGBoost & as above & \FsXGBBalAcc & \FsXGBSens & \FsXGBSpec & \FsXGBAUC & \FsXGBFone & \FsXGBAcc \\
+    MLP & as above & \FsMLPBalAcc & \FsMLPSens & \FsMLPSpec & \FsMLPAUC & \FsMLPFone & \FsMLPAcc \\
+    Logistic Regression & as above & \FsLRBalAcc & \FsLRSens & \FsLRSpec & \FsLRAUC & \FsLRFone & \FsLRAcc \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{Model comparison.} Table~\ref{tab:main} compares the methods and
+Figure~\ref{fig:roc} shows their ROC curves. The two tree ensembles are best. Their
+difference in F1 is not significant (paired bootstrap, $p\PairedXGBRFFoneP{}$),
+while both beat the MLP and Logistic Regression ($p<0.001$). They find about 73\% of
+the illicit transactions and wrongly flag fewer than 1\% of the licit ones. The
+confidence interval for the F1 of Random Forest is wide, \MainRFFoneCI{}, because
+the test period has only 15 time steps, which differ greatly in difficulty.
+
+\textbf{Accuracy is misleading here.} A model that calls every transaction licit has
+an accuracy of 0.935, higher than Logistic Regression (\MainLRAcc{}), yet it finds
+nothing; its balanced accuracy is 0.5. AUC also separates the models poorly: all
+four lie between \MainLRAUC{} and \MainRFAUC{}, while their F1 ranges from
+\MainLRFone{} to \MainRFFone{}. The ROC curves differ mainly at their left edge,
+where the false positive rate is low, and that is the region that matters when
+people must check each alert.
+
+\textbf{Feature selection.} With \FsN{} features the order of the models is the
+same, but the F1 of Random Forest falls by 0.04 and that of XGBoost by 0.05 (both
+$p<0.001$). Only Logistic Regression improves (from \MainLRFone{} to \FsLRFone{},
+$p\FsLRFoneP{}$), which fits its sensitivity to redundant inputs. On the validation
+folds, all 165 features gave a higher PR-AUC for every model except Random Forest,
+where the two were nearly equal (\FsRFCVAll{} and \FsRFCV{}). We therefore keep all
+features in the final models. Three quarters of the inputs can be removed at a
+moderate cost, which may be worthwhile when simplicity matters.
+
+\textbf{Class imbalance.} We also trained every model with class weights and with
+SMOTE~\cite{chawla2002}, applied to training folds only. For the tree models this
+changed PR-AUC by at most about two hundredths. Tuning the threshold helped Logistic
+Regression more (F1 \ImbLRNoneFixedFone{} to \ImbLRNoneTunedFone{}).
+
+\textbf{Does the graph help?} Yes, mostly in its simplest form
+(Figure~\ref{fig:graph}). Adding the aggregated neighbour features to the local ones
+raises the F1 of Random Forest from \GraphRFLFFone{} to \GraphRFAFFone{}
+($p<0.001$). Graph neural networks alone do not reach the tree models: GCN has an F1
+of \GraphGCNgraphFone{} and DirSAGE \GraphDirSAGEgraphFone{}. The gap between these
+two suggests that the direction of payments carries information.
+
+\textbf{Without labels.} Isolation Forest ranks illicit transactions \emph{worse}
+than chance (AUC \IFAFUnsupAnomalousROCAUC{}). Illicit transactions are not unusual
+in this dataset. They look typical, which agrees with their narrow range in the box
+plots.
+
+\textbf{Why the models fail over time.} Figure~\ref{fig:drift} shows the F1 per time
+step. For Random Forest the mean is \DriftRFPre{} in steps 35--42 and only
+\DriftRFPost{} from step 43 on, after the dark market shutdown. This is
+\emph{concept drift}: the relation between features and classes changes over time.
+After the shutdown, \NovelPost{} of the illicit transactions are closer to a licit
+training example than to an illicit one, compared with \NovelPre{} before.
+Retraining before every step raises the F1 after the shutdown only from
+\WFStaticPost{} to \WFExpandingPost{}. The overall F1 of 0.80 is therefore an
+average of very good detection of known behaviour and almost none of new behaviour.
+
+\textbf{Limitations.} The features are anonymised, so we cannot explain decisions in
+financial terms. Only \EdaIllicitPost{} illicit test transactions occur after the
+shutdown, so results for those steps are noisy.
+
+% ------------------------------------------------------------------ conclusion
+\section{Conclusion}
+
+We built and compared four classifiers for illicit Bitcoin transactions, with a
+split by time and all choices made on training data. Random Forest and XGBoost were
+the best and practically equal, ahead of the MLP and Logistic Regression. A quarter
+of the features was enough to keep the same ranking, at some loss of F1.
+Information about neighbouring transactions was useful, but complex graph networks
+did not beat tree ensembles, and anomaly detection failed because illicit
+transactions look ordinary. The main obstacle is change over time: once criminal
+behaviour shifted, no model kept working. In practice, monitoring for drift and
+labelling new cases quickly would matter more than a more complex model. Future work
+could use the unlabelled transactions and models that adapt as new labels arrive.
+
+\smallskip\noindent\textbf{Code:} \url{https://github.com/berbicanes/EllipticML}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+% --------------------------------------------------------------------- figures
+\clearpage
+\section*{Figures}
+
+\begin{figure}[h!]\centering
+  \fig{e09_eda_overview}
+  \caption{Transactions per class, and box plots of the four most important features
+  in the training data (outliers beyond the whiskers not drawn).}\label{fig:eda}
+\end{figure}
+\begin{figure}[h!]\centering
+  \fig[0.72\textwidth]{eda_labels_over_time}
+  \caption{Labelled transactions and illicit share per time step. Grey: test period.
+  Dashed line: dark market shutdown.}\label{fig:time}
+\end{figure}
+\begin{figure}[h!]\centering
+  \fig[0.68\textwidth]{e09_importance}
+  \caption{Random Forest importance of all features, learned on the training data.
+  Features above the mean (blue) are selected.}\label{fig:imp}
+\end{figure}
+\clearpage
+\begin{figure}[h!]\centering
+  \fig[0.84\textwidth]{e09_roc}
+  \caption{ROC curves on the test set. The AUC values belong to the average score of
+  the five seeds and so differ slightly from Table~\ref{tab:main}, which averages the
+  AUC of each seed.}\label{fig:roc}
+\end{figure}
+\begin{figure}[h!]\centering
+  \fig[0.84\textwidth]{e04_graph}
+  \caption{F1 with 95\% confidence intervals, and PR-AUC, for graph neural networks
+  and for tree models on different feature sets. LF: local features, AF: all 165
+  features, G: structural graph features, NE: GCN node embeddings.}\label{fig:graph}
+\end{figure}
+\clearpage
+\begin{figure}[h!]\centering
+  \fig[0.8\textwidth]{e07_f1_per_step}
+  \caption{F1 per test time step (top) and number of illicit transactions
+  (bottom).}\label{fig:drift}
+\end{figure}
+
+% ---------------------------------------------------------------- contribution
+\section*{Project contribution}
+\noindent\textbf{Project name:} Detecting Illicit Bitcoin Transactions with
+Supervised, Graph and Unsupervised Learning
+
+\medskip\noindent
+\input{contribution.tex}
+
+\end{document}
